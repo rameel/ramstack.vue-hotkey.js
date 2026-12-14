@@ -401,6 +401,78 @@ test("should not trigger when parent has [data-hotkey-ignore]", async ({ page })
     await expect(page.locator("#count")).toHaveText("0");
 });
 
+test("should call the current handler after it changes", async ({ page }) => {
+    await mount(page, `
+        <div>
+            <div v-hotkey.window.ctrl+k="mode === 'a' ? () => out += 'a' : () => out += 'b'"></div>
+            <button id="switch" @click="mode = 'b'">Switch</button>
+            <span id="out">{{ out }}</span>
+        </div>`,
+        { mode: "a", out: "" }
+    );
+
+    await page.keyboard.press("Control+K");
+    await expect(page.locator("#out")).toHaveText("a");
+
+    await page.locator("#switch").click();
+    await page.keyboard.press("Control+K");
+    await expect(page.locator("#out")).toHaveText("ab");
+});
+
+test("should keep apart directives that differ only in the event", async ({ page }) => {
+    await mount(page, `
+        <div>
+            <div v-if="show" id="target" v-hotkey.window.ctrl+k="() => out += 'd'" v-hotkey:keyup.window.ctrl+k="() => out += 'u'"></div>
+            <button id="hide" @click="show = false">Hide</button>
+            <span id="out">{{ out }}</span>
+        </div>`,
+        { show: true, out: "" }
+    );
+
+    await page.keyboard.press("Control+K");
+    await expect(page.locator("#out")).toHaveText("du");
+
+    await page.locator("#hide").click();
+    await page.locator("#target").waitFor({ state: "detached" });
+
+    await page.keyboard.press("Control+K");
+    await expect(page.locator("#out")).toHaveText("du");
+});
+
+test("should not trigger a typing hotkey in a text field inside the element", async ({ page }) => {
+    await mount(page, `
+        <div id="target" tabindex="0" v-hotkey.k="() => count++">
+            <input id="text">
+            <span id="count">{{ count }}</span>
+        </div>`,
+        { count: 0 }
+    );
+
+    await page.locator("#text").focus();
+    await page.keyboard.press("k");
+
+    await page.locator("#target").focus();
+    await page.keyboard.press("k");
+
+    await expect(page.locator("#count")).toHaveText("1");
+    await expect(page.locator("#text")).toHaveValue("k");
+});
+
+test("should trigger a typing hotkey in the text field it is set on", async ({ page }) => {
+    await mount(page, `
+        <div>
+            <input id="text" v-hotkey.k="() => count++">
+            <span id="count">{{ count }}</span>
+        </div>`,
+        { count: 0 }
+    );
+
+    await page.locator("#text").focus();
+    await page.keyboard.press("k");
+
+    await expect(page.locator("#count")).toHaveText("1");
+});
+
 test("should not throw when directive has no handler", async ({ page }) => {
     const errors = [];
     page.on("pageerror", e => errors.push(e));

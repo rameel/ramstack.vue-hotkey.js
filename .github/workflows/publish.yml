@@ -3,55 +3,65 @@ name: Publish
 on:
   push:
     tags:
-      - "[0-9]+.[0-9]+.[0-9]+"
-      - "[0-9]+.[0-9]+.[0-9]+-[a-z]+.[0-9]+"
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-[a-z]+.[0-9]+'
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   publish:
     if: github.repository == 'rameel/ramstack.vue-hotkey.js'
-    name: "Publish Packages"
+    name: 'Publish Package'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      # npm publishes the version from package.json, while the release and the dist-tag follow the tag.
+      - name: Check version
+        run: test "$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: latest
 
+      # No dependency cache here: a poisoned cache must not get into a release build.
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-          cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
-      - name: Build packages
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build package
         run: pnpm build
 
-      - name: Publish packages
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Archive package (.zip)
+        run: zip -r ramstack.vue-hotkey-${{ github.ref_name }}.zip dist package.json README.md LICENSE
 
-      - name: Archive packages (.zip)
-        run: zip -r ramstack.vue-hotkey-${{ github.ref_name }}.zip ./dist/*
-
-      - name: Archive packages (.tar.gz)
-        run: tar -czvf ramstack.vue-hotkey-${{ github.ref_name }}.tar.gz ./dist
+      - name: Archive package (.tar.gz)
+        run: tar -czvf ramstack.vue-hotkey-${{ github.ref_name }}.tar.gz dist package.json README.md LICENSE
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             ramstack.vue-hotkey-${{ github.ref_name }}.zip
             ramstack.vue-hotkey-${{ github.ref_name }}.tar.gz
+
+      # Publishing goes last: npm never accepts the same version again, so a failed
+      # run can be restarted only if nothing has been published yet.
+      # npm refuses to publish a prerelease version without an explicit dist-tag.
+      - name: Publish package
+        run: npm publish --access public ${{ contains(github.ref_name, '-') && '--tag next' || '' }}

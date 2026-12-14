@@ -1,8 +1,8 @@
 import path from "node:path";
 import { execSync as exec } from "node:child_process";
-import { globSync as glob } from "glob";
 import {
     existsSync as exists,
+    globSync as glob,
     readFileSync as read_file,
     statSync as stat,
     writeFileSync as write_file

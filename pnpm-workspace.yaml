@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@ramstack/hotkey@2.0.0'
