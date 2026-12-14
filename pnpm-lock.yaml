@@ -12,8 +12,8 @@ importers:
         specifier: ^1.66.0
         version: 1.66.0
       '@ramstack/hotkey':
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^2.0.0
+        version: 2.0.0
       rimraf:
         specifier: ^6.1.5
         version: 6.1.5
@@ -63,8 +63,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@ramstack/hotkey@1.2.1':
-    resolution: {integrity: sha512-Sbe0lY6i3pkPS/guxX0yLDIme0Y3QC/oBrwvEkxbk6iXqQW1gygnOt+ia/kpziPyPS/GeEyIljbXMCi9lgTPIg==}
+  '@ramstack/hotkey@2.0.0':
+    resolution: {integrity: sha512-+b0dUGTY5jX7NZmD9wjBHoJ0jfodQxSjweyUvvU9Zu56HkWgBYYPimRmzMxf+KU+gQTlrOpcM2FU4+zqH6XuGQ==}
 
   '@rolldown/binding-android-arm-eabi@1.5.0':
     resolution: {integrity: sha512-mVGBvtgeA4lVt+S5Cpd9fz+E/bzJTCSZkI+LX+SEayvqIR9LtN8Ue2WccYM2AOx7t4ggsEUmMi/OQt+xmqmlew==}
@@ -499,7 +499,7 @@ snapshots:
     dependencies:
       playwright: 1.66.0
 
-  '@ramstack/hotkey@1.2.1': {}
+  '@ramstack/hotkey@2.0.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.5.0':
     optional: true

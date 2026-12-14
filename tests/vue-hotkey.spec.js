@@ -401,6 +401,40 @@ test("should not trigger when parent has [data-hotkey-ignore]", async ({ page })
     await expect(page.locator("#count")).toHaveText("0");
 });
 
+test("should not trigger a typing hotkey in a text field inside the element", async ({ page }) => {
+    await mount(page, `
+        <div id="target" tabindex="0" v-hotkey.k="() => count++">
+            <input id="text">
+            <span id="count">{{ count }}</span>
+        </div>`,
+        { count: 0 }
+    );
+
+    await page.locator("#text").focus();
+    await page.keyboard.press("k");
+
+    await page.locator("#target").focus();
+    await page.keyboard.press("k");
+
+    await expect(page.locator("#count")).toHaveText("1");
+    await expect(page.locator("#text")).toHaveValue("k");
+});
+
+test("should trigger a typing hotkey in the text field it is set on", async ({ page }) => {
+    await mount(page, `
+        <div>
+            <input id="text" v-hotkey.k="() => count++">
+            <span id="count">{{ count }}</span>
+        </div>`,
+        { count: 0 }
+    );
+
+    await page.locator("#text").focus();
+    await page.keyboard.press("k");
+
+    await expect(page.locator("#count")).toHaveText("1");
+});
+
 test("should not throw when directive has no handler", async ({ page }) => {
     const errors = [];
     page.on("pageerror", e => errors.push(e));
