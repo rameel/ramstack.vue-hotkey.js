@@ -2,166 +2,218 @@
 [![NPM](https://img.shields.io/npm/v/@ramstack/vue-hotkey)](https://www.npmjs.com/package/@ramstack/vue-hotkey)
 [![MIT](https://img.shields.io/github/license/rameel/ramstack.vue-hotkey.js)](https://github.com/rameel/ramstack.vue-hotkey.js/blob/main/LICENSE)
 
-`@ramstack/vue-hotkey` is a lightweight package that simplifies the handling of keyboard shortcuts within Vue applications.
-
-Uses [@ramstack/hotkey](https://github.com/rameel/hotkey) under the hood.
+`@ramstack/vue-hotkey` is a Vue directive for handling keyboard shortcuts.
+It is built on [@ramstack/hotkey](https://github.com/rameel/ramstack.hotkey.js), which is bundled into the package,
+so the package depends only on Vue.
 
 ## Installation
 
-### Using via NPM
+### npm
 ```sh
-npm install --save @ramstack/vue-hotkey
+npm install @ramstack/vue-hotkey
 ```
 
-### Using via CDN
+Register the `v-hotkey` directive for the whole application:
+
+```js
+import { createApp } from "vue";
+import { HotkeyPlugin } from "@ramstack/vue-hotkey";
+import App from "./App.vue";
+
+createApp(App)
+    .use(HotkeyPlugin)
+    .mount("#app");
+```
+
+Or import it in a component with `<script setup>`:
+
+```js
+import { vHotkey } from "@ramstack/vue-hotkey";
+```
+
+### CDN
 ```html
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@ramstack/vue-hotkey@1/dist/vue-hotkey.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ramstack/vue-hotkey@2/dist/vue-hotkey.min.js"></script>
 
 <script>
-    const app = Vue.createApp({
-        setup() {
-            //
-        }
-    });
-
-    // Register the hotkey plugin
-    app.use(HotkeyPlugin);
-
-    app.mount("#app");
+  Vue.createApp({})
+    .use(HotkeyPlugin)
+    .mount("#app");
 </script>
 ```
 
-### Using the ES module build
+The script defines `HotkeyPlugin`, `vHotkey`, and `registerHotkey` as globals. The ES module build is also available:
+
 ```html
 <script type="module">
-    import { createApp } from "https://unpkg.com/vue@3/dist/vue.esm-browser.js";
-    import { HotkeyPlugin } from "https://cdn.jsdelivr.net/npm/@ramstack/vue-hotkey@1/dist/vue-hotkey.esm.min.js";
+  import { createApp } from "https://unpkg.com/vue@3/dist/vue.esm-browser.js";
+  import { HotkeyPlugin } from "https://cdn.jsdelivr.net/npm/@ramstack/vue-hotkey@2/dist/vue-hotkey.esm.min.js";
 
-    const app = createApp({
-        setup() {
-            //
-        }
-    });
-
-    // Register the hotkey plugin
-    app.use(HotkeyPlugin);
-
-    app.mount("#app");
+  createApp({})
+    .use(HotkeyPlugin)
+    .mount("#app");
 </script>
 ```
 
 ## Quick start
-
-Specify the hotkey using directive modifiers.
 ```vue
 <script setup>
-  import { vHotkey } from "@ramstack/vue-hotkey";
+function search() {
+    console.log("Search...");
+}
 </script>
 
 <template>
-  <div v-hotkey.ctrl+k.window.prevent="() => { console.log('Search...') }"></div>
+  <div v-hotkey.ctrl+k.window.prevent="search"></div>
 </template>
 ```
-The hotkey is case-insensitive. Standard key names are used.
-You can find them here [Key values for keyboard events](https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_key_values)
 
-In addition, there are also aliases for some key names:
+The hotkey and the options are directive modifiers: `ctrl+k` is the hotkey, `.window` handles it on the whole page,
+and `.prevent` calls `event.preventDefault()`. Without `.window` or `.document`, the hotkey triggers only
+when the element or one of its descendants has focus.
 
-```ts
-const aliases: Record<string, string> = {
-    "esc"     : "escape",
-    "ins"     : "insert",
-    "del"     : "delete",
-    "up"      : "arrowup",
-    "down"    : "arrowdown",
-    "right"   : "arrowright",
-    "left"    : "arrowleft",
-    "pgup"    : "pageup",
-    "pgdn"    : "pagedown",
-    "break"   : "pause",
-    "scroll"  : "scrolllock",
-    "scrlk"   : "scrolllock",
-    "prtscr"  : "printscreen",
-    "win"     : "meta",
-    "windows" : "meta",
-    "cmd"     : "meta",
-    "command" : "meta",
-    ","       : "comma",
-    "."       : "period",
-    "/"       : "slash",
-    "\\"      : "backslash",
-    ";"       : "semicolon",
-    "="       : "equal",
-    "`"       : "backquote",
-    "]"       : "bracketright",
-    "["       : "bracketleft",
-};
-```
+The directive value is the function called when the hotkey triggers, with the `KeyboardEvent` as its argument.
+Unlike `v-on`, the directive doesn't wrap an expression in a function, so write `search` or `e => search(e)`,
+not `search()`.
 
-### Event modifiers
-To simplify the need to call `event.preventDefault()` or `event.stopPropagation()` inside event handlers,
-the `vHotkey` directive provides appropriate event modifiers.
-* `.stop`
-* `.prevent`
-* `.passive`
-* `.capture`
-* `.once`
-* `.trusted`
+### Options
+Besides hotkeys, the directive takes these modifiers:
+
+- `.window`, `.document`: handle the hotkey on the whole page instead of the element.
+- `.prevent`: call `event.preventDefault()`.
+- `.stop`: call `event.stopPropagation()`.
+- `.once`: remove the hotkey after it triggers for the first time.
+- `.trusted`: handle only trusted events, those generated by the user rather than dispatched by a script.
+- `.capture`, `.passive`: passed to `addEventListener`.
 
 ```vue
-<!-- prevent the default behavior for the keyboard event -->
-<div v-hotkey.prevent.ctrl+s="event => save(event)"></div>
-
-<!-- the event's propagation will be stopped -->
-<div v-hotkey.stop.ctrl+s="event => save(event)"></div>
-
-<!-- modifiers can be chained -->
-<div v-hotkey.ctrl+s.prevent.stop.trusted="event => save(event)"></div>
+<!-- Saves the document instead of the browser's "Save page" -->
+<div v-hotkey.ctrl+s.window.prevent.trusted="save"></div>
 ```
 
-### Alternative hotkeys
-You can define multiple hotkeys for a single action if you need to. In the example, a single action is triggered
-for both `Ctrl + S` and `Shift + S`. To determine which hotkey triggered the event, access the `hotkey` property,
-which contains the string representation of the hotkey.
-```vue
-<div v-hotkey.ctrl+s.shift+s.prevent.stop="event => console.log(event.hotkey)"></div>
-```
-
-### Global listening for events
-Use the `window` or `document` modifiers to listen for events globally at the page level.
+### Several hotkeys
+A directive can have several hotkeys for one handler. The `hotkey` property of the event holds the hotkey
+that triggered it, as written in the directive:
 
 ```vue
-<div v-hotkey.ctrl+s.window.prevent="event => save(event)"></div>
+<div v-hotkey.ctrl+s.meta+s.window.prevent="e => console.log(e.hotkey)"></div>
 ```
 
-### Event name to listen for
-To specify the event name to be listened for, use the directive's argument.
-The default event is `keydown`.
+### Event name
+The directive argument sets the event to listen for: `keydown` (default) or `keyup`. The browser performs
+the default action of a shortcut, such as saving the page on `Ctrl + S`, on `keydown`, so `.prevent` can cancel it
+only for `keydown`.
+
 ```vue
-<div v-hotkey:keyup.ctrl+k="() => { console.log('Search...') }"></div>
+<div v-hotkey:keyup.esc.window="close"></div>
 ```
+
+### Text fields
+A hotkey without Ctrl, Alt, or Meta on a key that types a character, such as `r`, `shift+r`, `slash`, or `space`,
+doesn't trigger while the user types in a text field: an `input` that takes text, a `textarea`, a `select`,
+or a `contenteditable` element. Read-only fields don't count. Such a hotkey still triggers when the directive
+is on the text field itself:
+
+```vue
+<!-- Completes a tag when the user types a comma -->
+<input v-hotkey.comma.prevent="addTag">
+```
+
+Other hotkeys, such as `ctrl+k`, `esc`, or `enter`, trigger in text fields too.
 
 ### Exclude elements from hotkey handling
-If you wish to prevent hotkey handling on certain elements, add the `data-hotkey-ignore` attribute to the respective element.
+To skip hotkeys in an element, add the `data-hotkey-ignore` attribute to it:
+
 ```html
-<div id="app" v-hotkey.shift+k="...">
-    ...
-    <!-- Ignoring hotkeys on the input element -->
-    <input type="text" data-hotkey-ignore>
+<div v-hotkey.ctrl+k="search">
+  ...
+  <!-- Hotkeys are not handled in this input -->
+  <input type="text" data-hotkey-ignore>
 </div>
 ```
 
-Alternatively, apply it to the parent if you want to exclude an entire group of elements at once.
+The attribute applies to all descendants of the element, so you can exclude a group of elements at once:
+
 ```html
-<div id="app" v-hotkey.shift+k="...">
+<div v-hotkey.ctrl+k="search">
+  ...
+  <!-- Hotkeys are not handled in this form -->
+  <form data-hotkey-ignore>
     ...
-    <!-- Ignoring hotkeys on form elements -->
-    <form data-hotkey-ignore>
-        ...
-    </form>
+  </form>
 </div>
 ```
+
+## Hotkey format
+A hotkey consists of modifiers and one key joined with `+`, such as `ctrl+shift+k`. Names are case-insensitive.
+If a hotkey has no key or more than one, for example, because of a misspelled modifier, the directive throws an error
+when the element is mounted.
+
+- Modifiers: `ctrl`, `alt`, `shift`, and `meta`. `meta` is the Windows key on Windows and Command on macOS.
+- Letters `a`–`z`.
+- Digits `0`–`9` of the main keyboard. The numeric keypad keys have their own codes, such as `numpad1`.
+- Other keys by their [code](https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_code_values):
+  `enter`, `space`, `tab`, `backspace`, `arrowup`, `f1`, `minus`, `quote`, and so on.
+
+A directive modifier can't contain `.`, `/`, or `=`, so write these keys as `period`, `slash`, and `equal`.
+
+Modifiers must match exactly: `ctrl+k` doesn't trigger when Shift is also held. So a character typed with Shift needs
+`shift` in the hotkey: on the US layout, `?` is `shift+slash`. The key with `=` and `+` is `equal`.
+
+Letters follow the keyboard layout: `ctrl+z` is triggered by the key labeled Z, whether the layout is QWERTY,
+AZERTY, or Dvorak. If the key produces a non-ASCII character (for example, a Cyrillic letter) or Alt is held,
+a letter is matched by its position on the US QWERTY layout, so `ctrl+b` also works with the Russian layout.
+Digits, punctuation, and other keys are always matched by their position on the US QWERTY layout.
+To bind a letter to a position regardless of the layout, use its code, such as `ctrl+keyw`.
+
+Some keys have aliases:
+
+| Alias                              | Key                                               |
+|------------------------------------|---------------------------------------------------|
+| `esc`                              | `escape`                                          |
+| `ins`                              | `insert`                                          |
+| `del`                              | `delete`                                          |
+| `up`, `down`, `left`, `right`      | `arrowup`, `arrowdown`, `arrowleft`, `arrowright` |
+| `pgup`, `pgdn`                     | `pageup`, `pagedown`                              |
+| `break`                            | `pause`                                           |
+| `scroll`, `scrlk`                  | `scrolllock`                                      |
+| `prtscr`                           | `printscreen`                                     |
+| `control`                          | `ctrl`                                            |
+| `option`                           | `alt`                                             |
+| `win`, `windows`, `cmd`, `command` | `meta`                                            |
+| `,`                                | `comma`                                           |
+| `\`                                | `backslash`                                       |
+| `;`                                | `semicolon`                                       |
+| `'`                                | `quote`                                           |
+| `-`                                | `minus`                                           |
+| `` ` ``                            | `backquote`                                       |
+| `[`                                | `bracketleft`                                     |
+| `]`                                | `bracketright`                                    |
+
+## API
+
+### vHotkey
+The directive:
+
+```
+v-hotkey[:event].hotkey[.hotkey...][.option...]="handler"
+```
+
+The handler gets a `HotkeyEvent`, a `KeyboardEvent` with the hotkey that triggered it:
+
+```ts
+interface HotkeyEvent extends KeyboardEvent {
+    readonly hotkey: string;
+}
+```
+
+### HotkeyPlugin
+A plugin that registers `vHotkey` as `v-hotkey` for the whole application.
+
+### registerHotkey
+The function from `@ramstack/hotkey` that registers a hotkey from code.
+See its [documentation](https://github.com/rameel/ramstack.hotkey.js#api).
 
 ## Contributions
 Bug reports and contributions are welcome.
