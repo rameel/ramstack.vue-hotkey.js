@@ -2,7 +2,7 @@
 [![NPM](https://img.shields.io/npm/v/@ramstack/vue-hotkey)](https://www.npmjs.com/package/@ramstack/vue-hotkey)
 [![MIT](https://img.shields.io/github/license/rameel/ramstack.vue-hotkey.js)](https://github.com/rameel/ramstack.vue-hotkey.js/blob/main/LICENSE)
 
-`@ramstack/vue-hotkey` is a Vue directive for handling keyboard shortcuts.
+`@ramstack/vue-hotkey` provides a Vue directive and a composable for handling keyboard shortcuts.
 It is built on [@ramstack/hotkey](https://github.com/rameel/ramstack.hotkey.js), which is bundled into the package,
 so the package depends only on Vue.
 
@@ -25,10 +25,10 @@ createApp(App)
     .mount("#app");
 ```
 
-Or import it in a component with `<script setup>`:
+Or import it in a component with `<script setup>`, along with the [composable](#composable):
 
 ```js
-import { vHotkey } from "@ramstack/vue-hotkey";
+import { vHotkey, useHotkey } from "@ramstack/vue-hotkey";
 ```
 
 ### CDN
@@ -43,11 +43,17 @@ import { vHotkey } from "@ramstack/vue-hotkey";
 </script>
 ```
 
-The script defines `HotkeyPlugin`, `vHotkey`, and `registerHotkey` as globals. The ES module build is also available:
+The script defines `HotkeyPlugin`, `vHotkey`, `useHotkey`, and `registerHotkey` as globals and needs the global build
+of Vue loaded before it. The ES module build is also available. It imports Vue as `vue`, so the page maps that name
+with an import map:
 
 ```html
+<script type="importmap">
+  { "imports": { "vue": "https://unpkg.com/vue@3/dist/vue.esm-browser.js" } }
+</script>
+
 <script type="module">
-  import { createApp } from "https://unpkg.com/vue@3/dist/vue.esm-browser.js";
+  import { createApp } from "vue";
   import { HotkeyPlugin } from "https://cdn.jsdelivr.net/npm/@ramstack/vue-hotkey@2/dist/vue-hotkey.esm.min.js";
 
   createApp({})
@@ -145,6 +151,46 @@ The attribute applies to all descendants of the element, so you can exclude a gr
 </div>
 ```
 
+## Composable
+`useHotkey` registers a hotkey from `setup` and removes it when the component is unmounted. It takes the same arguments
+as [registerHotkey](https://github.com/rameel/ramstack.hotkey.js#api), and the target can also be a ref or a getter,
+such as a template ref:
+
+```vue
+<script setup>
+import { ref } from "vue";
+import { useHotkey } from "@ramstack/vue-hotkey";
+
+// On the whole page, without an element
+useHotkey(document, "ctrl+k", e => {
+    e.preventDefault();
+    console.log("Search...");
+});
+
+// While the focus is inside the panel
+const panel = ref(null);
+useHotkey(panel, "esc", () => {
+    console.log("Closing...");
+});
+</script>
+
+<template>
+  <div ref="panel">...</div>
+</template>
+```
+
+The hotkey is registered after the component is mounted, follows the target when it changes, and isn't registered
+while the target is `null`. Call `useHotkey` in `setup` or in an effect scope: the hotkey is removed when the scope
+is disposed. To remove it earlier, call the function that `useHotkey` returns.
+
+## Server-side rendering
+The package can be imported during server-side rendering, such as in Nuxt. The directive and `useHotkey` don't register
+anything on the server. `window` and `document` aren't defined there, so pass them to `useHotkey` as a getter:
+
+```js
+useHotkey(() => document, "ctrl+k", search);
+```
+
 ## Hotkey format
 A hotkey consists of modifiers and one key joined with `+`, such as `ctrl+shift+k`. Names are case-insensitive.
 If a hotkey has no key or more than one, for example, because of a misspelled modifier, the directive throws an error
@@ -211,9 +257,21 @@ interface HotkeyEvent extends KeyboardEvent {
 ### HotkeyPlugin
 A plugin that registers `vHotkey` as `v-hotkey` for the whole application.
 
+### useHotkey
+```ts
+function useHotkey(
+    target: MaybeRefOrGetter<EventTarget | string | null | undefined>,
+    hotkey: string,
+    handler: (e: KeyboardEvent) => void,
+    eventName?: string,
+    options?: HotkeyEventListenerOptions | boolean): () => void;
+```
+
+Registers a hotkey for the lifetime of the current effect scope. See [Composable](#composable).
+
 ### registerHotkey
-The function from `@ramstack/hotkey` that registers a hotkey from code.
-See its [documentation](https://github.com/rameel/ramstack.hotkey.js#api).
+The function from `@ramstack/hotkey` that registers a hotkey from code, and its options type
+`HotkeyEventListenerOptions`. See its [documentation](https://github.com/rameel/ramstack.hotkey.js#api).
 
 ## Contributions
 Bug reports and contributions are welcome.
