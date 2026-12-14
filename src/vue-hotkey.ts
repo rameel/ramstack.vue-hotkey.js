@@ -3,8 +3,19 @@ import { registerHotkey } from "@ramstack/hotkey";
 
 const option_keys = ["stop", "passive", "prevent", "once", "capture", "trusted", "window", "document"];
 
-// The element keeps the functions that unregister the hotkeys of a directive until it is unmounted.
-type HotkeyHost = Record<string, (() => void)[] | null>;
+const key = Symbol();
+
+// A v-hotkey directive of the element: its current handler and the functions that remove its hotkeys.
+interface HotkeyState {
+    handler: ((e: HotkeyEvent) => void) | undefined;
+    cleanups: (() => void)[];
+}
+
+// An element of the directive holds the state of each v-hotkey directive, by its argument and modifiers:
+// an element can have several of them, such as v-hotkey.space and v-hotkey:keyup.space.
+interface HotkeyElement extends HTMLElement {
+    [key]?: Map<string, HotkeyState> | null;
+}
 
 /**
  * Represents an event triggered by a hotkey.
@@ -18,7 +29,7 @@ export interface HotkeyEvent extends KeyboardEvent {
 }
 
 export const vHotkey: ObjectDirective<HTMLElement, (e: HotkeyEvent) => void> = {
-    mounted(el, { arg, modifiers, value }) {
+    mounted(el: HotkeyElement, { arg, modifiers, value }) {
         const {
             stop,
             passive,
@@ -31,7 +42,12 @@ export const vHotkey: ObjectDirective<HTMLElement, (e: HotkeyEvent) => void> = {
         const target = modifiers.window   ? window :
                        modifiers.document ? document : el;
 
-        (el as unknown as HotkeyHost)[create_key(modifiers)] = Object.keys(modifiers)
+        const state: HotkeyState = {
+            handler: value,
+            cleanups: []
+        };
+
+        state.cleanups = Object.keys(modifiers)
             .filter(k => !option_keys.includes(k))
             .map(hotkey => registerHotkey(
                 target,
@@ -40,7 +56,7 @@ export const vHotkey: ObjectDirective<HTMLElement, (e: HotkeyEvent) => void> = {
                     stop && e.stopPropagation();
                     prevent && e.preventDefault();
                     (e as KeyboardEvent & { hotkey: string }).hotkey = hotkey;
-                    value?.call(this, e as HotkeyEvent);
+                    state.handler?.call(this, e as HotkeyEvent);
                 },
                 arg ?? "keydown",
                 {
@@ -49,26 +65,33 @@ export const vHotkey: ObjectDirective<HTMLElement, (e: HotkeyEvent) => void> = {
                     once,
                     trusted
                 }));
+
+        (el[key] || (el[key] = new Map())).set(state_key(arg, modifiers), state);
     },
 
-    unmounted(el, binding) {
-        const host = el as unknown as HotkeyHost;
-        const key = create_key(binding.modifiers);
-        host[key]?.forEach(r => r());
-        host[key] = null;
+    updated(el: HotkeyElement, { arg, modifiers, value }) {
+        const state = el[key]?.get(state_key(arg, modifiers));
+        state && (state.handler = value);
+    },
+
+    unmounted(el: HotkeyElement) {
+        // Vue unmounts the directives of an element only with the element,
+        // so the first call removes the hotkeys of all of them.
+        el[key]?.forEach(state => state.cleanups.forEach(cleanup => cleanup()));
+        el[key] = null;
     }
 }
 
-export const HotkeyPlugin : ObjectPlugin = {
+export const HotkeyPlugin: ObjectPlugin = {
     install(app) {
         app.directive("hotkey", vHotkey);
-    },
-};
+    }
+}
 
 export {
     registerHotkey
 }
 
-function create_key(modifiers: object): string {
-    return `__hotkey[${ Object.keys(modifiers).join("+") }]`;
+function state_key(arg: string | undefined, modifiers: object): string {
+    return [arg, ...Object.keys(modifiers)].join(".");
 }
