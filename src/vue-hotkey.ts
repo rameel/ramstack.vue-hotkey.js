@@ -1,5 +1,7 @@
-import type { ObjectDirective, ObjectPlugin } from "vue";
+import { toValue, watchEffect } from "vue";
+import type { MaybeRefOrGetter, ObjectDirective, ObjectPlugin } from "vue";
 import { registerHotkey } from "@ramstack/hotkey";
+import type { HotkeyEventListenerOptions } from "@ramstack/hotkey";
 
 const option_keys = ["stop", "passive", "prevent", "once", "capture", "trusted", "window", "document"];
 
@@ -88,8 +90,50 @@ export const HotkeyPlugin: ObjectPlugin = {
     }
 }
 
+/**
+ * Registers a hotkey for the lifetime of the current effect scope, such as that of the component.
+ *
+ * Unlike {@link registerHotkey}, the target can also be a ref or a getter, such as a template ref.
+ * The hotkey is registered after the component is mounted, moves when the target changes,
+ * and is not registered while the target is null.
+ *
+ * @param {MaybeRefOrGetter<EventTarget | string | null | undefined>} target - The target element, a CSS selector
+ * for it, or a ref or a getter that returns either of them.
+ * @param {string} hotkey - The combination of keys for the hotkey, e.g., "Ctrl+Alt+Delete".
+ * @param {(e: KeyboardEvent) => void} handler - The function to be called when the hotkey is triggered.
+ * @param {string} [eventName="keydown"] - The name of the event to listen for (default is "keydown").
+ * @param {HotkeyEventListenerOptions | boolean | undefined} [options] - Additional options for the event listener.
+ *
+ * @returns {() => void} - A function to unregister the hotkey before the scope is disposed.
+ */
+export function useHotkey(
+    target: MaybeRefOrGetter<EventTarget | string | null | undefined>,
+    hotkey: string,
+    handler: (e: KeyboardEvent) => void,
+    eventName?: string,
+    options?: HotkeyEventListenerOptions | boolean | undefined): () => void {
+
+    // There is no page to handle hotkeys on during server-side rendering.
+    if (typeof document === "undefined") {
+        return () => {};
+    }
+
+    // The effect runs after the component is mounted, when its template refs are set
+    // and a selector can refer to its elements.
+    return watchEffect(onCleanup => {
+        const value = toValue(target);
+        if (value) {
+            onCleanup(registerHotkey(value, hotkey, handler, eventName, options));
+        }
+    }, { flush: "post" });
+}
+
 export {
     registerHotkey
+}
+
+export type {
+    HotkeyEventListenerOptions
 }
 
 function state_key(arg: string | undefined, modifiers: object): string {

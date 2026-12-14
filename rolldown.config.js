@@ -10,6 +10,10 @@ const iife = {
     name: "window",
     format: "iife",
     extend: true,
+    // The global build of Vue defines it as Vue.
+    globals: {
+        vue: "Vue"
+    },
     // The source is an ES module, so the code needs "use strict". It goes inside the wrapper:
     // "strict: true" puts it at the top of the file, where it turns the assignment to window.window,
     // which "extend" emits and which has only a getter, into a TypeError.

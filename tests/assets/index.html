@@ -12,7 +12,7 @@
   <script src="../../dist/vue-hotkey.js"></script>
   <script>
     function mount(options) {
-      const { template, data = {} } = options;
+      const { template, data = {}, setup, components } = options;
 
       const app = Vue.createApp({
         data() {
@@ -20,6 +20,8 @@
             ...data
           };
         },
+        setup,
+        components,
         template
       });
 
