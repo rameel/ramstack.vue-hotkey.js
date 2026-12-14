@@ -1,7 +1,10 @@
-import { ObjectDirective, ObjectPlugin } from "vue";
+import type { ObjectDirective, ObjectPlugin } from "vue";
 import { registerHotkey } from "@ramstack/hotkey";
 
 const option_keys = ["stop", "passive", "prevent", "once", "capture", "trusted", "window", "document"];
+
+// The element keeps the functions that unregister the hotkeys of a directive until it is unmounted.
+type HotkeyHost = Record<string, (() => void)[] | null>;
 
 /**
  * Represents an event triggered by a hotkey.
@@ -28,16 +31,16 @@ export const vHotkey: ObjectDirective<HTMLElement, (e: HotkeyEvent) => void> = {
         const target = modifiers.window   ? window :
                        modifiers.document ? document : el;
 
-        el[create_key(modifiers)] = Object.keys(modifiers)
+        (el as unknown as HotkeyHost)[create_key(modifiers)] = Object.keys(modifiers)
             .filter(k => !option_keys.includes(k))
             .map(hotkey => registerHotkey(
                 target,
                 hotkey,
-                function(e) {
+                function (this: EventTarget, e) {
                     stop && e.stopPropagation();
                     prevent && e.preventDefault();
-                    e["hotkey"] = hotkey;
-                    value?.call(this, e);
+                    (e as KeyboardEvent & { hotkey: string }).hotkey = hotkey;
+                    value?.call(this, e as HotkeyEvent);
                 },
                 arg ?? "keydown",
                 {
@@ -49,10 +52,10 @@ export const vHotkey: ObjectDirective<HTMLElement, (e: HotkeyEvent) => void> = {
     },
 
     unmounted(el, binding) {
+        const host = el as unknown as HotkeyHost;
         const key = create_key(binding.modifiers);
-        const disposes = el[key] as (() => void)[];
-        disposes?.forEach(r => r());
-        el[key] = null;
+        host[key]?.forEach(r => r());
+        host[key] = null;
     }
 }
 
@@ -66,6 +69,6 @@ export {
     registerHotkey
 }
 
-function create_key(modifiers: Record<string, boolean>): string {
+function create_key(modifiers: object): string {
     return `__hotkey[${ Object.keys(modifiers).join("+") }]`;
 }
